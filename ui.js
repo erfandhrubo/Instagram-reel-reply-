@@ -1,10 +1,11 @@
+// Copyright (c) 2026 erfandhrubo (@irfandhrubo10). All rights reserved. See LICENSE
 (() => {
   'use strict';
   const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
   const el=(tag,props,parent=document.body)=>parent.appendChild(Object.assign(document.createElement(tag),props));
-  const tabs=['home','automations','analytics','replies','settings','about'];
-  const icons={home:'⌂',automations:'✦',analytics:'▥',replies:'◌',settings:'⚙',about:'ⓘ'};
-  const labels={home:'Overview',automations:'Automations',analytics:'Analytics',replies:'Reply history',settings:'Settings',about:'About'};
+  const tabs=['home','automations','analytics','replies','settings'];
+  const icons={home:'⌂',automations:'✦',analytics:'▥',replies:'◌',settings:'⚙'};
+  const labels={home:'Overview',automations:'Automations',analytics:'Analytics',replies:'Reply history',settings:'Settings'};
   const tab=new URLSearchParams(location.search).get('tab')||'home';
   const bar=el('div',{id:'bar'});
   const go=t=>{if(!tabs.includes(t))return;bar.classList.add('run');const main=$('main');if(main)main.classList.add('skeleton');location.href='/?tab='+encodeURIComponent(t)};

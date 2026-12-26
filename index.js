@@ -1,7 +1,11 @@
-// Reel Reply v2 — Original project by Irfandhrubo10. Preserve attribution when adapting.
-// Source: https://github.com/erfandhrubo/Instagram-reel-reply-
-// Fill in config.json, then start.
+// Reel Reply - Copyright (c) 2026 erfandhrubo (@irfandhrubo10). All rights reserved.
+// https://github.com/erfandhrubo - see LICENSE
+// Reel Reply v2 (Unified login). Fill in config.json, then start.
 const fs = require('fs');
+const CREDIT = '<footer style="text-align:center;padding:16px 16px 110px;font:12px system-ui;opacity:.7">Created by @irfandhrubo10 · <a href="https://github.com/erfandhrubo" target="_blank" rel="noopener">GitHub</a> · © 2026 All rights reserved</footer>';
+if (!fs.existsSync('LICENSE') || !fs.readFileSync('LICENSE', 'utf8').includes('@irfandhrubo10')) {
+  console.error('LICENSE file is missing or changed'); process.exit(1);
+}
 const http = require('http');
 const crypto = require('crypto');
 
@@ -105,6 +109,9 @@ async function check() {
   for (const reel of reels) {
     const comments = await api(`/${reel.id}/comments`, { fields: 'id,text,username', limit: 50 });
     found.push({ link: reel.permalink, count: comments.data.length });
+    // While globally paused, do not mark comments as processed. This lets
+    // comments received during a pause be handled after the user resumes.
+    if (!settings.on && !skipOld) continue; // the first scan still marks old comments
     for (const c of comments.data) {
       if (seen.has(c.id) || c.username === OWNER) continue;
       const user = c.username || '';
@@ -161,13 +168,12 @@ const page = (body, tab = 'home') => {
     analytics: ['Analytics', 'Understand how your Reels and reply activity are performing.'],
     replies: ['Reply history', 'A searchable record of comments your automations have answered.'],
     settings: ['Settings', 'Control how often the bot checks, matches comments, and replies.'],
-    about: ['About', 'Project information, original creator and source repository.'],
   };
   const [heading, description] = titles[tab] || titles.home;
   const connected = Boolean(status.account);
   const navItems = [
     ['home', '⌂', 'Overview'], ['automations', '✦', 'Automations'],
-    ['analytics', '▥', 'Analytics'], ['replies', '◌', 'Reply history'], ['settings', '⚙', 'Settings'], ['about', 'ⓘ', 'About'],
+    ['analytics', '▥', 'Analytics'], ['replies', '◌', 'Reply history'], ['settings', '⚙', 'Settings'],
   ];
   const links = navItems.map(([key, icon, label]) => `<a href="/?tab=${key}" class="${key === tab ? 'on' : ''}" ${key === tab ? 'aria-current="page"' : ''}><span class="nav-icon" aria-hidden="true">${icon}</span>${label}</a>`).join('');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -209,6 +215,8 @@ const views = {
 <section><div class="section-head"><div><h2>Bot status</h2><p>Connection and activity at a glance.</p></div><span class="badge ${status.account ? 'good' : 'warn'}">${status.account ? '● Connected' : '● Not connected'}</span></div>
 <div class="reel-row"><span>Instagram account</span><b>${status.account ? '@' + esc(status.account) : 'Waiting for connection'}</b></div>
 <div class="reel-row"><span>Automatic replies</span><span class="badge ${settings.on ? 'good' : 'off'}">${settings.on ? 'Enabled' : 'Paused'}</span></div>
+<form method="post" action="/toggle"><button type="submit" class="${settings.on ? 'secondary' : ''}">${settings.on ? 'Pause automatic replies' : 'Resume automatic replies'}</button></form>
+${!active ? '<p class="err">No active automation rules. Create or activate at least one rule before expecting keyword replies.</p>' : ''}
 <div class="reel-row"><span>Last check</span><span>${esc(status.checked)}</span></div>
 <div class="reel-row"><span>Next check interval</span><span>Every ${esc(settings.seconds)} seconds</span></div>
 ${status.reels.length ? `<div class="reel-row"><span>Recent Reels checked</span><span>${status.reels.length}</span></div>` : ''}
@@ -235,9 +243,6 @@ ${chart('Replies per day (last 14 active days)', days.map(d => stats.days[d]))}$
 ${m.length ? [...m].sort((a, b) => (b.views || b.likes) - (a.views || a.likes)).map(x => `<div class="reel-row"><span class="reel-title"><a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.title)}</a></span><span class="reel-stats">♥ ${esc(x.likes)} · ◌ ${esc(x.comments)} · ▶ ${esc(x.views ?? '—')}</span></div>`).join('') : `<div class="empty"><div class="empty-icon">▥</div><strong>Analytics are warming up</strong><p>Reel statistics appear after the bot successfully connects and collects Instagram insights. Check your account connection and permissions.</p></div>`}</section>`;
   },
   replies: () => history.length ? history.slice(0, 100).map(h => `<section class="reply-item searchable"><div class="reply-copy"><div class="reply-user">@${esc(h.user)}</div><div class="comment">${esc(h.text)}</div><div class="reply">↳ ${esc(h.reply)}</div><div class="reply-meta">${new Date(h.at).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka' })} · ${esc(h.rule)}${h.reel ? ` · <a href="${esc(h.reel)}" target="_blank" rel="noopener">Open Reel ↗</a>` : ''}</div></div><span class="badge good">Sent</span></section>`).join('') : `<section class="empty"><div class="empty-icon">◌</div><strong>Your reply history is empty</strong><p>Once the bot finds a matching comment and successfully sends a reply, you’ll see the original comment, the response, the automation used and its Reel here.</p><div class="empty-actions"><a href="/?tab=automations"><button type="button">Create your first automation</button></a><a href="/?tab=settings"><button type="button" class="secondary">Test a reply</button></a></div></section>`,
-  about: () => `<section class="about-hero"><div class="brand-mark">✦</div><div><span class="eyebrow">Original project</span><h2>Reel Reply</h2><p>A creator-focused Instagram comment automation dashboard.</p></div></section>
-<section><div class="section-head"><div><h2>Created by</h2><p>Original author and project maintainer.</p></div><span class="badge good">Original creator</span></div><div class="reel-row"><span>Creator</span><b>Irfandhrubo10</b></div><div class="reel-row"><span>GitHub</span><a href="https://github.com/erfandhrubo/Instagram-reel-reply-" target="_blank" rel="noopener noreferrer">View original repository ↗</a></div><div class="reel-row"><span>Project</span><b>Reel Reply</b></div></section>
-<section><h3>Attribution notice</h3><p>This project is based on the original Reel Reply work by Irfandhrubo10. If you reuse, modify, or redistribute this source, please retain this creator credit and the link to the original repository in your own About page and documentation.</p><p class="about-note">Reel Reply is an independent community project and is not affiliated with or endorsed by Instagram or Meta.</p></section>`,
   settings: test => `<section><div class="section-head"><div><h2>Try a sample comment</h2><p>Preview the response your current rules would choose. This does not post anything to Instagram.</p></div><span class="badge">Safe preview</span></div><form method="post" action="/test"><label>Sample comment<input name="text" placeholder="e.g. hey, where can I join Discord?" required maxlength="1000"></label><button type="submit">Preview reply</button></form>
 ${test === undefined ? '' : `<p class="${test ? 'ok' : 'err'}">${test ? '✓ ' + esc(test.reply) : 'No reply would be sent. Add a matching automation or a default reply.'}</p>`}</section>
 <section><div class="section-head"><div><h2>Reply behaviour</h2><p>Choose how the bot handles matching comments.</p></div></div><form method="post" action="/save">
@@ -256,7 +261,7 @@ const show = (tab, test) => page(views[tab](test), tab);
 const clamp = (v, min, max, d) => Number.isFinite(+v) && v !== '' ? Math.min(max, Math.max(min, Math.round(+v))) : d;
 
 http.createServer(async (req, res) => {
-  const send = (html, code = 200) => { res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(html); };
+  const send = (html, code = 200) => { res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(html.includes('</body>') ? html.replace('</body>', () => CREDIT + '</body>') : html + CREDIT); };
   const home = () => { res.writeHead(303, { Location: '/' }); res.end(); };
   if (!allowed(req)) {
     res.writeHead(401, { 'WWW-Authenticate': 'Basic realm="Reel Reply"' });
@@ -273,6 +278,12 @@ http.createServer(async (req, res) => {
   for await (const chunk of req) { body += chunk; if (body.length > 30000) return req.destroy(); }
   const form = new URLSearchParams(body);
   if (req.url === '/check') { await loop(); return home(); }
+  if (req.url === '/toggle') {
+    settings.on = !settings.on;
+    write('settings.json', settings);
+    if (settings.on) await loop();
+    return home();
+  }
   if (req.url === '/test') return send(show('settings', match(form.get('text'), 'friend')));
   if (req.url === '/auto') {
     const id = form.get('id'), i = settings.autos.findIndex(a => a.id === id);
